@@ -1,0 +1,35 @@
+/* Brass theme from mobile/src/theme/tokens.ts (light + dark). */
+:root {
+  --ground: #F5F1E8; --surface: #FFFDF8; --divider: #E4DCCB; --outline: #8F8778;
+  --text: #1A1814; --muted: #5E574C; --brass: #7E6119; --brass-container: #EFE2BF; --on-brass-container: #3A2C08;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #0E0D0B; --surface: #171512; --divider: #2E2A24; --outline: #6E665A;
+    --text: #F2EEE6; --muted: #A69E91; --brass: #C9A24A; --brass-container: #3A3018; --on-brass-container: #E9D29A;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--ground); color: var(--text);
+  font: 400 1.0625rem/1.6 "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1, h2, h3 { font-family: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif; font-weight: 600; line-height: 1.15; }
+h1 { font-size: 2.25rem; margin: 0 0 .25rem; }
+h2 { font-size: 1.5rem; margin: 2.5rem 0 .5rem; padding-top: 1rem; border-top: 1px solid var(--divider); }
+h3 { font-size: 1.2rem; margin: 1.5rem 0 .25rem; }
+.brand { color: var(--brass); font-family: "Barlow Condensed", "Arial Narrow", sans-serif; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: .95rem; text-decoration: none; }
+.muted { color: var(--muted); }
+a { color: var(--brass); text-underline-offset: .15em; }
+a:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; border-radius: 2px; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 1rem; top: 1rem; background: var(--surface); padding: .5rem 1rem; }
+.card { background: var(--surface); border: 1px solid var(--divider); border-radius: 12px; padding: 1rem 1.25rem; margin: 1rem 0; }
+.note { background: var(--brass-container); color: var(--on-brass-container); border-radius: 12px; padding: 1rem 1.25rem; }
+nav ul { list-style: none; padding: 0; }
+nav li a { display: block; min-height: 48px; padding: .75rem 1rem; margin: .5rem 0; background: var(--surface); border: 1px solid var(--outline); border-radius: 12px; font-weight: 600; text-decoration: none; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th, td { text-align: left; vertical-align: top; padding: .5rem; border-bottom: 1px solid var(--divider); }
+@media (max-width: 30rem) { table, tbody, tr, td, th { display: block; } thead { display: none; } td { border: 0; padding: .15rem 0; } tr { padding: .5rem 0; border-bottom: 1px solid var(--divider); } }
