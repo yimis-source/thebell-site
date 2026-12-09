@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>En vivo · theBell</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+<style>
+  /* a stream overlay: readable from across the room, refreshes itself */
+  main { max-width: 34rem; padding: 1rem; }
+  .row { display: flex; gap: .75rem; align-items: baseline; padding: .35rem 0; border-bottom: 1px solid var(--divider); }
+  .row b { flex: 1; } .num { font-variant-numeric: tabular-nums; }
+  .bar { display: flex; height: .5rem; border-radius: 4px; overflow: hidden; background: var(--divider); margin-top: .25rem; }
+  .bar span { background: var(--brass); }
+  .fight { padding: .5rem 0; border-bottom: 1px solid var(--divider); }
+  .fight .names { display: flex; justify-content: space-between; gap: .5rem; font-weight: 600; }
+  .won { color: var(--brass); }
+  .join { display: flex; gap: 1rem; align-items: center; }
+  .join b { white-space: nowrap; }
+  .join svg { width: 9rem; height: 9rem; flex: none; background: #fff; padding: .5rem; border-radius: 8px; }
+</style>
+</head>
+<body>
+<main aria-live="polite">
+  <span class="brand">theBell</span>
+  <h1 id="name">…</h1>
+  <p class="muted" id="event"></p>
+  <section class="card"><h3 id="boardTitle">Tabla</h3><div id="board"></div></section>
+  <section class="card"><h3>Cómo eligió la comunidad</h3><div id="fights"></div></section>
+  <section class="card join" id="join" hidden><div id="qr"></div><div><h3>Únete a la liga</h3><p class="muted">Escanea con la cámara, o en la app ve a Ranking → Mis ligas y escribe <b id="slug"></b>.</p></div></section>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  const slug = (q.get('l') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  // ?fondo=oscuro|claro|transparente for OBS; ?nombres=no hides every name (a troll's name never reaches the stream)
+  const look = q.get('fondo'); if (['oscuro', 'claro', 'transparente'].includes(look)) document.documentElement.classList.add(look);
+  const names = q.get('nombres') !== 'no';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  async function load() {
+    const r = await fetch('https://vntpxertuulciryqaenf.supabase.co/rest/v1/rpc/league_live', {
+      method: 'POST',
+      headers: { apikey: 'sb_publishable_xnn7Go55mf8p3vkUTt4H6Q_5yEQXBSO', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ link: slug }),
+    });
+    const d = await r.json();
+    if (!d) { document.getElementById('name').textContent = 'Liga no encontrada'; return; }
+    document.getElementById('name').textContent = d.name + (d.verified ? ' · Oficial' : '');
+    document.getElementById('event').textContent = d.event || '';
+    // this card's points once it has any (everyone starts at zero); before that, the all-time table
+    document.getElementById('boardTitle').textContent = d.night ? 'Tabla de la noche' : 'Tabla histórica';
+    const board = document.getElementById('board'); board.replaceChildren();
+    for (const p of d.board) {
+      const row = el('div', 'row'); row.append(el('span', 'num', p.rank + '.'), el('b', null, names ? p.name : 'Fan'), el('span', 'num', p.points + ' pts'));
+      board.append(row);
+    }
+    const fights = document.getElementById('fights'); fights.replaceChildren();
+    for (const f of d.fights) {
+      const box = el('div', 'fight'); const names = el('div', 'names');
+      names.append(el('span', f.winner === 'red' ? 'won' : null, f.red), el('span', f.winner === 'blue' ? 'won' : null, f.blue));
+      box.append(names);
+      const n = (f.red_picks || 0) + (f.blue_picks || 0);
+      if (f.red_picks == null) box.append(el('p', 'muted', 'Se revela al empezar la pelea'));
+      else if (n) {
+        const pct = Math.round((100 * f.red_picks) / n);
+        const bar = el('div', 'bar'); const fill = el('span'); fill.style.width = pct + '%'; bar.append(fill);
+        box.append(bar, el('p', 'muted num', pct + '% · ' + (100 - pct) + '%' + (f.owner_pick ? ' · el creador: ' + (f.owner_pick === 'red' ? f.red : f.blue) : '')));
+      }
+      fights.append(box);
+    }
+  }
+  load().catch(() => {});
+  setInterval(() => load().catch(() => {}), 30000);
+</script>
+<script type="module">
+  // a QR to the join page, drawn once (the link never changes); ?qr=no hides it
+  import { toQR } from './qr.mjs';
+  const q = new URLSearchParams(location.search);
+  const slug = (q.get('l') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  if (slug && q.get('qr') !== 'no') {
+    const cells = toQR(new URL('l.html?l=' + slug, location.href).href);
+    const n = Math.sqrt(cells.length);
+    let path = '';
+    cells.forEach((on, i) => { if (on) path += `M${i % n} ${Math.floor(i / n)}h1v1h-1z`; });
+    // quiet zone of 4 cells, black on white whatever the page's background: cameras need the contrast
+    document.getElementById('qr').innerHTML = `<svg viewBox="-4 -4 ${n + 8} ${n + 8}" role="img" aria-label="Código QR para unirse"><path d="${path}" fill="#000"/></svg>`;
+    document.getElementById('slug').textContent = slug;
+    document.getElementById('join').hidden = false;
+  }
+</script>
+</body>
+</html>

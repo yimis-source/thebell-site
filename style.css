@@ -33,3 +33,16 @@ nav li a { display: block; min-height: 48px; padding: .75rem 1rem; margin: .5rem
 table { width: 100%; border-collapse: collapse; font-size: .95rem; }
 th, td { text-align: left; vertical-align: top; padding: .5rem; border-bottom: 1px solid var(--divider); }
 @media (max-width: 30rem) { table, tbody, tr, td, th { display: block; } thead { display: none; } td { border: 0; padding: .15rem 0; } tr { padding: .5rem 0; border-bottom: 1px solid var(--divider); } }
+
+/* live.html ?fondo=oscuro|claro|transparente: OBS picks the look, whatever the PC's theme (same values as above) */
+:root.oscuro {
+    --ground: #0E0D0B; --surface: #171512; --divider: #2E2A24; --outline: #6E665A;
+    --text: #F2EEE6; --muted: #A69E91; --brass: #C9A24A; --brass-container: #3A3018; --on-brass-container: #E9D29A;
+}
+:root.claro { --ground: #F5F1E8; --surface: #FFFDF8; --divider: #E4DCCB; --outline: #8F8778;
+  --text: #1A1814; --muted: #5E574C; --brass: #7E6119; --brass-container: #EFE2BF; --on-brass-container: #3A2C08; }
+:root.transparente {
+    --ground: #0E0D0B; --surface: #171512; --divider: #2E2A24; --outline: #6E665A;
+    --text: #F2EEE6; --muted: #A69E91; --brass: #C9A24A; --brass-container: #3A3018; --on-brass-container: #E9D29A;
+  --ground: transparent; --surface: #171512d9;
+}

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Únete a la liga · theBell</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <a class="brand" href="index.html">theBell</a>
+  <h1 id="name">Únete a la liga</h1>
+  <p class="muted" id="sub">Pronósticos de UFC, ONE y más, solo por puntos. <span lang="en">Points-only fight predictions.</span></p>
+  <nav aria-label="Unirse"><ul>
+    <li><a id="open" href="#">Abrir en theBell <span lang="en">/ Open in theBell</span></a></li>
+  </ul></nav>
+  <ul id="channels"></ul>
+  <p class="muted">¿No tienes la app? Instálala y en Ranking → Mis ligas escribe el código <b id="code"></b>. <span lang="en">No app yet? Install it, then type the code in Ranking → My leagues.</span></p>
+</main>
+<script>
+  // the league's link from ?l=…; the app joins it from thebell://join/<link>
+  const slug = (new URLSearchParams(location.search).get('l') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
+  document.getElementById('open').href = 'thebell://join/' + slug;
+  // the link is lost through a Play Store install: the same link also works typed as a code
+  document.getElementById('code').textContent = slug;
+  fetch('https://vntpxertuulciryqaenf.supabase.co/rest/v1/rpc/league_live', {
+    method: 'POST',
+    headers: { apikey: 'sb_publishable_xnn7Go55mf8p3vkUTt4H6Q_5yEQXBSO', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ link: slug }),
+  }).then((r) => r.json()).then((d) => {
+    if (!d) return;
+    document.getElementById('name').textContent = d.name + (d.verified ? ' · Oficial' : '');
+    // the creator's channels: the league stores handles only (checked by the server), the addresses are built here
+    const base = { youtube: 'https://www.youtube.com/@', twitch: 'https://www.twitch.tv/', kick: 'https://kick.com/', tiktok: 'https://www.tiktok.com/@',
+      instagram: 'https://www.instagram.com/', x: 'https://x.com/', discord: 'https://discord.gg/' };
+    const label = { youtube: 'YouTube', twitch: 'Twitch', kick: 'Kick', tiktok: 'TikTok', instagram: 'Instagram', x: 'X', discord: 'Discord' };
+    for (const [k, h] of Object.entries(d.channels || {})) {
+      if (!base[k] || !/^[A-Za-z0-9._-]{1,40}$/.test(h)) continue;
+      const li = document.createElement('li'); const a = document.createElement('a');
+      a.href = base[k] + encodeURIComponent(h); a.rel = 'noopener'; a.textContent = label[k] + ' · ' + h; li.append(a);
+      document.getElementById('channels').append(li);
+    }
+    document.getElementById('sub').textContent = d.members + (d.members === 1 ? ' miembro' : ' miembros') + ' · pronósticos solo por puntos';
+  }).catch(() => {});
+</script>
+</body>
+</html>
