@@ -18,6 +18,7 @@
   .won { color: var(--brass); }
   .join { display: flex; gap: 1rem; align-items: center; }
   .join b { white-space: nowrap; }
+  #join[data-missing] { display: none; }
   .join svg { width: 9rem; height: 9rem; flex: none; background: #fff; padding: .5rem; border-radius: 8px; }
 </style>
 </head>
@@ -44,7 +45,8 @@
       body: JSON.stringify({ link: slug }),
     });
     const d = await r.json();
-    if (!d) { document.getElementById('name').textContent = 'Liga no encontrada'; return; }
+    // no league: no QR to nowhere (the QR module draws it, this hides it)
+    if (!d) { document.getElementById('name').textContent = 'Liga no encontrada'; document.getElementById('join').dataset.missing = ''; return; }
     document.getElementById('name').textContent = d.name + (d.verified ? ' · Oficial' : '');
     document.getElementById('event').textContent = d.event || '';
     // this card's points once it has any (everyone starts at zero); before that, the all-time table
