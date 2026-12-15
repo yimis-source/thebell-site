@@ -6,12 +6,39 @@
 <title>Únete a la liga · theBell</title>
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="style.css">
+<style>
+  .fight { margin: 1rem 0; }
+  .fight h3 { margin: 0 0 .5rem; font-size: 1rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .sides { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  .side { display: flex; flex-direction: column; align-items: center; gap: .5rem; min-height: 48px; padding: .75rem .5rem;
+    background: var(--surface); color: var(--text); border: 1px solid var(--outline); border-radius: 12px;
+    font: 600 1.05rem/1.2 "Barlow Condensed", "Arial Narrow", system-ui, sans-serif; text-transform: uppercase; cursor: pointer; }
+  .side .face { display: block; width: 100%; max-width: 9rem; aspect-ratio: 1; object-fit: cover; object-position: top; border-radius: 8px; background: var(--divider); }
+  .side[aria-pressed="true"] { border: 3px solid var(--brass); background: var(--brass-container); color: var(--on-brass-container); }
+  .side:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+  .side:disabled { opacity: .6; cursor: default; }
+  label { display: block; font-weight: 600; margin: 1rem 0 .25rem; }
+  input { width: 100%; min-height: 48px; padding: .5rem .75rem; font: inherit; color: var(--text); background: var(--surface);
+    border: 1px solid var(--outline); border-radius: 12px; }
+  input:focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; }
+</style>
 </head>
 <body>
 <main>
   <a class="brand" href="index.html">theBell</a>
   <h1 id="name">Únete a la liga</h1>
   <p class="muted" id="sub">Pronósticos de UFC, ONE y más, solo por puntos. <span lang="en">Points-only fight predictions.</span></p>
+
+  <section id="pick" hidden aria-labelledby="pick-title">
+    <h2 id="pick-title">Haz tu pronóstico <span lang="en" class="muted">/ Make your pick</span></h2>
+    <p class="muted" id="event"></p>
+    <label for="nick">Tu apodo en la tabla <span lang="en" class="muted">/ Your nickname</span></label>
+    <input id="nick" maxlength="24" autocomplete="nickname" placeholder="Fan">
+    <div id="fights"></div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p class="note" id="done" hidden>¡Listo! Tus picks ya cuentan en esta liga. Instala theBell para la alarma de cada pelea y ver tus puntos. <span lang="en">Done! Your picks count in this league. Get the app for fight alarms and points.</span></p>
+  </section>
+
   <nav aria-label="Unirse"><ul>
     <li><a id="open" href="#">Abrir en theBell <span lang="en">/ Open in theBell</span></a></li>
   </ul></nav>
@@ -19,18 +46,119 @@
   <p class="muted">¿No tienes la app? Instálala y en Ranking → Mis ligas escribe el código <b id="code"></b>. <span lang="en">No app yet? Install it, then type the code in Ranking → My leagues.</span></p>
 </main>
 <script>
+  const API = 'https://vntpxertuulciryqaenf.supabase.co';
+  const KEY = 'sb_publishable_xnn7Go55mf8p3vkUTt4H6Q_5yEQXBSO';
+  const $ = (id) => document.getElementById(id);
   // the league's link from ?l=…; the app joins it from thebell://join/<link>
   const slug = (new URLSearchParams(location.search).get('l') || '').toLowerCase().replace(/[^a-z0-9-]/g, '');
-  document.getElementById('open').href = 'thebell://join/' + slug;
+  $('open').href = 'thebell://join/' + slug;
   // the link is lost through a Play Store install: the same link also works typed as a code
-  document.getElementById('code').textContent = slug;
-  fetch('https://vntpxertuulciryqaenf.supabase.co/rest/v1/rpc/league_live', {
-    method: 'POST',
-    headers: { apikey: 'sb_publishable_xnn7Go55mf8p3vkUTt4H6Q_5yEQXBSO', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ link: slug }),
-  }).then((r) => r.json()).then((d) => {
+  $('code').textContent = slug;
+
+  const call = (path, body, token, method = 'POST', extra = {}) => fetch(API + path, {
+    method,
+    headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...extra },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const track = (kind) => call('/rest/v1/rpc/league_track', { link: slug, kind }).catch(() => {});
+
+  // one visit per browser and day, so reloads don't count twice
+  const today = new Date().toISOString().slice(0, 10);
+  if (slug && localStorage.getItem('tbv:' + slug) !== today) { localStorage.setItem('tbv:' + slug, today); track('visit'); }
+
+  // A guest account kept in this browser, the same kind the app makes on first open.
+  // When Supabase's captcha is turned on, this sign-up needs a Turnstile token too (docs/captcha.md, step 4).
+  const save = (d) => {
+    const s = { access: d.access_token, refresh: d.refresh_token, exp: d.expires_at || Math.floor(Date.now() / 1000) + d.expires_in, uid: d.user.id };
+    localStorage.setItem('tb:session', JSON.stringify(s));
+    return s;
+  };
+  async function session() {
+    const s = JSON.parse(localStorage.getItem('tb:session') || 'null');
+    if (s && s.exp > Date.now() / 1000 + 60) return s;
+    if (s) {
+      const r = await call('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh });
+      if (r.ok) return save(await r.json());
+    }
+    const r = await call('/auth/v1/signup', { data: {} });
+    if (!r.ok) throw new Error('signup');
+    return save(await r.json());
+  }
+
+  const say = (text) => { $('status').textContent = text; };
+  let joined = localStorage.getItem('tbj:' + slug) === '1';
+
+  async function pick(fight, side, buttons) {
+    const nick = $('nick').value.trim();
+    buttons.forEach((b) => (b.disabled = true));
+    say('Guardando… / Saving…');
+    try {
+      const s = await session();
+      if (nick && nick !== localStorage.getItem('tb:nick')) {
+        const r = await call('/rest/v1/profiles?id=eq.' + s.uid, { display_name: nick }, s.access, 'PATCH', { Prefer: 'return=minimal' });
+        if (!r.ok) { say('Ese apodo no está permitido. Usa letras, números y espacios, sin groserías. / That nickname isn’t allowed.'); $('nick').focus(); return; }
+        localStorage.setItem('tb:nick', nick);
+      }
+      if (!joined) {
+        const r = await call('/rest/v1/rpc/join_league', { join_code: slug }, s.access);
+        if (!r.ok) throw new Error('join');
+        joined = true; localStorage.setItem('tbj:' + slug, '1');
+      }
+      // predictions may be inserted, or only their winner changed: an upsert would also rewrite the key columns
+      let r = await call('/rest/v1/predictions', { user_id: s.uid, bout_id: fight.id, winner: side }, s.access, 'POST', { Prefer: 'return=minimal' });
+      if (r.status === 409) r = await call('/rest/v1/predictions?user_id=eq.' + s.uid + '&bout_id=eq.' + encodeURIComponent(fight.id), { winner: side }, s.access, 'PATCH', { Prefer: 'return=minimal' });
+      if (!r.ok) { say('Esta pelea ya cerró. / This fight is closed.'); return; }
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.side === side)));
+      say('Guardado: ' + fight[side] + ' / Saved');
+      if (!localStorage.getItem('tbp:' + slug)) { localStorage.setItem('tbp:' + slug, '1'); track('web_pick'); }
+      $('done').hidden = false;
+    } catch (e) {
+      say('No se pudo guardar. Revisa tu conexión e inténtalo de nuevo. / Couldn’t save, try again.');
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
+  }
+
+  function showFights(d, mine) {
+    const open = (d.fights || []).filter((f) => f.open);
+    if (!open.length) return;
+    $('event').textContent = d.event || '';
+    $('nick').value = localStorage.getItem('tb:nick') || '';
+    for (const f of open) {
+      const box = document.createElement('div'); box.className = 'fight';
+      const h = document.createElement('h3'); h.textContent = f.weight_class || ''; box.append(h);
+      const sides = document.createElement('div'); sides.className = 'sides'; sides.setAttribute('role', 'group');
+      sides.setAttribute('aria-label', f.red + ' vs ' + f.blue);
+      const buttons = ['red', 'blue'].map((side) => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'side'; b.dataset.side = side;
+        b.setAttribute('aria-pressed', String(mine[f.id] === side));
+        const photo = f[side + '_photo'];
+        const img = document.createElement(photo && photo.startsWith('https://') ? 'img' : 'span'); img.className = 'face';
+        if (img.tagName === 'IMG') { img.src = photo; img.alt = ''; img.loading = 'lazy'; }
+        b.append(img);
+        b.append(document.createTextNode(f[side]));
+        return b;
+      });
+      buttons.forEach((b) => b.addEventListener('click', () => pick(f, b.dataset.side, buttons)));
+      sides.append(...buttons); box.append(sides); $('fights').append(box);
+    }
+    $('pick').hidden = false;
+  }
+
+  // the picks this browser already made, so a returning visitor sees them marked
+  async function myPicks() {
+    const s = JSON.parse(localStorage.getItem('tb:session') || 'null');
+    if (!s) return {};
+    try {
+      const fresh = await session();
+      const r = await call('/rest/v1/predictions?select=bout_id,winner&user_id=eq.' + fresh.uid, undefined, fresh.access, 'GET');
+      return r.ok ? Object.fromEntries((await r.json()).map((p) => [p.bout_id, p.winner])) : {};
+    } catch { return {}; }
+  }
+
+  Promise.all([call('/rest/v1/rpc/league_live', { link: slug }).then((r) => r.json()), myPicks()]).then(([d, mine]) => {
     if (!d) return;
-    document.getElementById('name').textContent = d.name + (d.verified ? ' · Oficial' : '');
+    $('name').textContent = d.name + (d.verified ? ' · Oficial' : '');
     // the creator's channels: the league stores handles only (checked by the server), the addresses are built here
     const base = { youtube: 'https://www.youtube.com/@', twitch: 'https://www.twitch.tv/', kick: 'https://kick.com/', tiktok: 'https://www.tiktok.com/@',
       instagram: 'https://www.instagram.com/', x: 'https://x.com/', discord: 'https://discord.gg/' };
@@ -39,9 +167,10 @@
       if (!base[k] || !/^[A-Za-z0-9._-]{1,40}$/.test(h)) continue;
       const li = document.createElement('li'); const a = document.createElement('a');
       a.href = base[k] + encodeURIComponent(h); a.rel = 'noopener'; a.textContent = label[k] + ' · ' + h; li.append(a);
-      document.getElementById('channels').append(li);
+      $('channels').append(li);
     }
-    document.getElementById('sub').textContent = d.members + (d.members === 1 ? ' miembro' : ' miembros') + ' · pronósticos solo por puntos';
+    $('sub').textContent = d.members + (d.members === 1 ? ' miembro' : ' miembros') + ' · pronósticos solo por puntos';
+    showFights(d, mine);
   }).catch(() => {});
 </script>
 </body>
